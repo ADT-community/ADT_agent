@@ -5,6 +5,7 @@ import unittest
 from agent import llm
 from agent.improve import (PROPOSAL_LABEL, Project, Proposal, build_prompt, gather,
                            is_duplicate, run_project, _pick_files)
+from agent.report import classify_issue, build_repo_report, generate_report_md
 
 
 class FakeGitHub:

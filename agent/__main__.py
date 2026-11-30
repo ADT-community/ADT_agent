@@ -48,18 +48,37 @@ def summary_md(results: list[dict], dry_run: bool) -> str:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="agent")
     sub = ap.add_subparsers(dest="cmd", required=True)
+    
     imp = sub.add_parser("improve", help="Find improvements and open them as issues")
     imp.add_argument("--project", help="Only run for this project name")
     imp.add_argument("--dry-run", action="store_true", help="Print proposals, don't open issues")
     imp.add_argument("--config", default=str(ROOT / "projects.json"))
     imp.add_argument("--max-open", type=int, default=int(os.environ.get("ADT_MAX_OPEN", 10)),
                      help="Skip a project when this many proposals are already waiting")
+
+    rep = sub.add_parser("report", help="Generate a daily status report across all projects")
+    rep.add_argument("--config", default=str(ROOT / "projects.json"))
+
     args = ap.parse_args(argv)
 
     token = os.environ.get("ADT_GITHUB_TOKEN") or os.environ.get("GITHUB_TOKEN")
     if not token:
         print("ADT_GITHUB_TOKEN is not set", file=sys.stderr)
         return 2
+
+    if args.cmd == "report":
+        from .report import run_report
+        gh = GitHub(token)
+        try:
+            md = run_report(gh, Path(args.config))
+            print(md)
+            if os.environ.get("GITHUB_STEP_SUMMARY"):
+                with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+                    f.write(md + "\n")
+            return 0
+        except (GitHubError, Exception) as e:
+            print(f"Error generating report: {e}", file=sys.stderr)
+            return 1
 
     projects = load_projects(Path(args.config))
     if args.project:
